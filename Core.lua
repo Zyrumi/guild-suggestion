@@ -128,17 +128,27 @@ function ns.Ago(t)
     return d == 1 and "1 day ago" or (d .. " days ago")
 end
 
+-- A unit's name as the game gives it: "First Surname" on Forever (the
+-- surname comes as UnitName's second value), else the name alone. nil when
+-- hidden by the game.
+function ns.UnitRawName(unit)
+    local first, second = UnitName(unit)
+    if type(first) ~= "string" or ns.IsSecret(first) then
+        return nil
+    end
+    if type(second) == "string" and not ns.IsSecret(second) and second ~= "" then
+        return first .. " " .. second
+    end
+    return first
+end
+
 -- Your target's full name, if it's a player.
 function ns.TargetName()
     if not UnitIsPlayer or not UnitIsPlayer("target") then
         return nil
     end
-    local first, second = UnitName("target")
-    if type(first) ~= "string" or ns.IsSecret(first) then
-        return nil
-    end
-    local raw = (type(second) == "string" and not ns.IsSecret(second) and second ~= "") and (first .. " " .. second) or first
-    return ns.FullName(raw) or raw
+    local raw = ns.UnitRawName("target")
+    return raw and (ns.FullName(raw) or raw)
 end
 
 -- Class and level, checked (nil when unknown or hidden by the game).
@@ -165,11 +175,10 @@ function ns.UnitInfo(unit)
     if not UnitIsPlayer or not UnitExists or not UnitExists(unit) or not UnitIsPlayer(unit) then
         return nil
     end
-    local first, second = UnitName(unit)
-    if type(first) ~= "string" or ns.IsSecret(first) then
+    local raw = ns.UnitRawName(unit)
+    if not raw then
         return nil
     end
-    local raw = (type(second) == "string" and not ns.IsSecret(second) and second ~= "") and (first .. " " .. second) or first
     local _, class = UnitClass(unit)
     return ns.FullName(raw) or raw, ns.ValidLevel(UnitLevel(unit)), ns.ValidClass(class)
 end

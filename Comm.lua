@@ -373,10 +373,6 @@ end
 ns.On("PLAYER_TARGET_CHANGED", function() Seen("target") end)
 ns.On("UPDATE_MOUSEOVER_UNIT", function() Seen("mouseover") end)
 
--- Your characters share one saved list. A suggestion one of your characters
--- made and another (who can invite) decided is already in the shared list,
--- so your own list takes the decision from there: the two characters are
--- never online together to tell each other.
 -- The latest known level and class of a player, from any suggestion of
 -- them in your saved lists (suggestions of the same name are the same player).
 function ns.KnownInfo(g, target)
@@ -394,6 +390,10 @@ function ns.KnownInfo(g, target)
     return level, class
 end
 
+-- Your characters share one saved list. A suggestion one of your characters
+-- made and another (who can invite) decided is already in the shared list,
+-- so your own list takes the decision from there: the two characters are
+-- never online together to tell each other.
 function ns.SyncMine()
     local g = ns.GuildName() and ns.Guild()
     if not g then
@@ -775,15 +775,11 @@ ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
 end)
 
 -------------------------------------------------------------------------------
--- Whispering someone who just logged off makes the game print "No player
--- named X is currently playing". Hide that line for our own hidden whispers.
--------------------------------------------------------------------------------
-
--------------------------------------------------------------------------------
 -- Is a suggested player online? A hidden addon whisper to them: when they're
 -- offline the game answers "No player named X is currently playing" (caught
 -- and hidden below); no answer means they're online. At most once a minute
--- per name.
+-- per name. That line is hidden for all our own hidden whispers, not only
+-- these checks.
 -------------------------------------------------------------------------------
 
 local onlineState = {} -- [name] = { state = "online" | "offline", at = GetTime() }

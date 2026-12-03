@@ -650,7 +650,6 @@ local function FillDecide(row, e)
     local group = e.group or { it }
     row.group = group
     row.id, row.target = it.id, it.target
-    row.name:SetText(ns.Colored(it.target, it.class))
     local waiting = it.status == "new" and not it.joinedAt
     -- Everyone who suggested this player, and all their reasons.
     local byNames, reasons, seen, latest, first = {}, {}, {}, 0, nil
@@ -666,11 +665,12 @@ local function FillDecide(row, e)
         latest = math.max(latest, s.at or 0)
     end
     row.reasons = #reasons > 0 and reasons or { "(no reason given)" }
+    -- Level and class from any of the suggestions that has them.
+    local level, class = it.level, it.class
     for _, s in ipairs(group) do
-        if s.level and not it.level then it = setmetatable({ level = s.level }, { __index = it }) end
-        if s.class and not it.class then it = setmetatable({ class = s.class }, { __index = it }) end
+        level, class = level or s.level, class or s.class
     end
-    row.name:SetText(ns.Colored(it.target, it.class))
+    row.name:SetText(ns.Colored(it.target, class))
     local by = byNames[1] .. (#byNames > 1 and (" +" .. (#byNames - 1) .. " more") or "")
     if #byNames > 1 then
         table.insert(row.reasons, 1, "Suggested by " .. table.concat(byNames, ", "))
@@ -678,7 +678,7 @@ local function FillDecide(row, e)
     if waiting then
         local state = ns.OnlineState(it.target)
         local online = (state == "online" and "|cff4ee44eonline|r") or (state == "offline" and "|cff9d9d9doffline|r") or "checking"
-        row.from:SetText(ns.InfoText(it.level, it.class) .. ", " .. online .. ", from " .. by .. ", " .. ns.Ago(latest))
+        row.from:SetText(ns.InfoText(level, class) .. ", " .. online .. ", from " .. by .. ", " .. ns.Ago(latest))
         local text = first or "(no reason given)"
         if #reasons > 1 then
             text = text .. "  (+" .. (#reasons - 1) .. " more, hover)"
@@ -691,7 +691,7 @@ local function FillDecide(row, e)
         row.reason:SetText(text)
         row.reason:SetTextColor(WHITE[1], WHITE[2], WHITE[3])
     else
-        row.from:SetText(ns.InfoText(it.level, it.class) .. ", from " .. by)
+        row.from:SetText(ns.InfoText(level, class) .. ", from " .. by)
         if it.joinedAt then
             row.reason:SetText("Joined the guild, " .. ns.Ago(it.joinedAt))
             row.reason:SetTextColor(GOOD[1], GOOD[2], GOOD[3])
@@ -814,10 +814,6 @@ local function BuildDecidePage(parent)
                 end
             end
         end
-        local function Oldest(list)
-            table.sort(list, function(a, b) return (a.at or 0) < (b.at or 0) end)
-            return list[1]
-        end
         local function Last(list)
             local best = list[1]
             for _, it in ipairs(list) do
@@ -825,7 +821,10 @@ local function BuildDecidePage(parent)
             end
             return best
         end
-        for _, list in ipairs(waiting) do Oldest(list) end
+        -- Oldest suggestion first within each player, then players oldest first.
+        for _, list in ipairs(waiting) do
+            table.sort(list, function(a, b) return (a.at or 0) < (b.at or 0) end)
+        end
         table.sort(waiting, function(a, b) return (a[1].at or 0) < (b[1].at or 0) end)
         table.sort(decided, function(a, b)
             local x, y = Last(a), Last(b)
@@ -863,8 +862,7 @@ end
 -------------------------------------------------------------------------------
 
 local function When(t)
-    local fmt = date or (os and os.date)
-    return t and fmt and fmt("%Y-%m-%d %H:%M", t) or ""
+    return t and date("%Y-%m-%d %H:%M", t) or ""
 end
 
 -- One line per step, built from what each suggestion keeps.
@@ -1523,12 +1521,9 @@ local function NameFromContext(contextData)
     end
     local unit = contextData.unit
     if type(unit) == "string" and UnitIsPlayer and UnitIsPlayer(unit) then
-        local first, second = UnitName(unit)
-        if type(first) == "string" and not ns.IsSecret(first) then
-            if type(second) == "string" and not ns.IsSecret(second) and second ~= "" then
-                return first .. " " .. second
-            end
-            return first
+        local raw = ns.UnitRawName(unit)
+        if raw then
+            return raw
         end
     end
     local name = contextData.name
